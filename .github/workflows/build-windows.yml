@@ -65,15 +65,18 @@ jobs:
           #endif
           "@ | Out-File -FilePath win_include\crowdsec_version.h -Encoding ascii
 
+      - name: Install static libcurl via vcpkg
+        shell: cmd
+        run: |
+          vcpkg install curl[schannel]:x64-windows-static-md
+
       - name: Compile mod_crowdsec.so
         shell: cmd
         run: |
           set APACHE_DIR=%CD%\apache_sdk\Apache24
-          set VCPKG_ROOT=C:\vcpkg\installed\x64-windows
+          set VCPKG_ROOT=%VCPKG_INSTALLATION_ROOT%\installed\x64-windows-static-md
           
           mkdir dist
-          copy "%VCPKG_ROOT%\bin\libcurl.dll" dist\
-          copy "%VCPKG_ROOT%\bin\zlib1.dll" dist\
 
           cl.exe /nologo /O2 /MD /std:c17 /W3 /LD ^
             /I"win_include" ^
@@ -82,6 +85,7 @@ jobs:
             /I"%APACHE_DIR%\include" ^
             /I"%VCPKG_ROOT%\include" ^
             /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "YYJSON_DISABLE_WRITER" ^
+            /D "CURL_STATICLIB" ^
             /D "strcasecmp=_stricmp" /D "strncasecmp=_strnicmp" ^
             mod_crowdsec.c ^
             crowdsec_appsec.c ^
@@ -95,7 +99,8 @@ jobs:
             crowdsec_verdict.c ^
             vendor\yyjson\yyjson.c ^
             /link /LIBPATH:"%APACHE_DIR%\lib" /LIBPATH:"%VCPKG_ROOT%\lib" ^
-            libhttpd.lib libapr-1.lib libaprutil-1.lib libcurl.lib ws2_32.lib ^
+            libhttpd.lib libapr-1.lib libaprutil-1.lib ^
+            libcurl.lib zlib.lib ws2_32.lib wldap32.lib crypt32.lib normaliz.lib bcrypt.lib secur32.lib ^
             /OUT:dist\mod_crowdsec.so
 
       - name: Upload Windows Build Artifact
