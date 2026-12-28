@@ -100,7 +100,7 @@ jobs:
             vendor\yyjson\yyjson.c ^
             /link /LIBPATH:"%APACHE_DIR%\lib" /LIBPATH:"%VCPKG_ROOT%\lib" ^
             libhttpd.lib libapr-1.lib libaprutil-1.lib ^
-            libcurl.lib zlib.lib ws2_32.lib wldap32.lib crypt32.lib normaliz.lib bcrypt.lib secur32.lib ^
+            libcurl.lib ws2_32.lib wldap32.lib crypt32.lib normaliz.lib bcrypt.lib secur32.lib ^
             /OUT:dist\mod_crowdsec.so
 
       - name: Upload Windows Build Artifact
