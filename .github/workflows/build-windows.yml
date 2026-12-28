@@ -68,7 +68,7 @@ jobs:
       - name: Install static libcurl via vcpkg
         shell: cmd
         run: |
-          vcpkg install curl[winssl]:x64-windows-static-md --no-default-features
+          vcpkg install curl[core,winssl]:x64-windows-static-md
 
       - name: Compile mod_crowdsec.so
         shell: cmd
