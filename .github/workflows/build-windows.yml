@@ -34,6 +34,10 @@ jobs:
           } else {
             throw "Could not find Apache Lounge Win64 download link."
           }
+
+          if (-not $zipHref.StartsWith("http")) {
+            $zipHref = "https://www.apachelounge.com" + $zipHref.TrimStart("/")
+          }
           
           Write-Host "Downloading $zipHref"
           Invoke-WebRequest -Uri $zipHref -OutFile apache.zip -UserAgent "Mozilla/5.0" -AllowInsecureRedirect
