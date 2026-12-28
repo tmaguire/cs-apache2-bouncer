@@ -28,9 +28,12 @@ jobs:
         shell: pwsh
         run: |
           # Fetch the latest Apache Lounge VS17 x64 download URL dynamically
-          $page = Invoke-WebRequest -Uri "https://www.apachelounge.com/download/" -UseBasicParsing -AllowInsecureRedirect -UserAgent "Mozilla/5.0"
-          $zipHref = ($page.Links | Where-Object { $_.href -match "httpd-2\.4\.\d+-.*-win64-VS17\.zip$" } | Select-Object -First 1).href
-          if (-not $zipHref.StartsWith("http")) { $zipHref = "https://www.apachelounge.com" + $zipHref }
+           $page = Invoke-WebRequest -Uri "https://www.apachelounge.com/download/" -UseBasicParsing -AllowInsecureRedirect -UserAgent "Mozilla/5.0"
+          if ($page.Content -match 'href="([^"]*httpd-2\.4\.\d+-[^"]*-Win64-VS1[78]\.zip)"') {
+            $zipHref = $Matches[1]
+          } else {
+            throw "Could not find Apache Lounge Win64 download link."
+          }
           
           Write-Host "Downloading $zipHref"
           Invoke-WebRequest -Uri $zipHref -OutFile apache.zip -UserAgent "Mozilla/5.0" -AllowInsecureRedirect
