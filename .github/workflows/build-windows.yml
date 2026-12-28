@@ -1,0 +1,89 @@
+name: Build mod_crowdsec for Windows (x64)
+
+on:
+  workflow_dispatch: # Allows manual trigger from the Actions tab
+  push:
+    branches: [ main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout cs-apache2-bouncer
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up MSVC (Visual Studio 2022 x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install libcurl via vcpkg
+        run: |
+          vcpkg install curl:x64-windows
+
+      - name: Download Apache Lounge x64 SDK (Headers & Libs)
+        shell: pwsh
+        run: |
+          # Fetch the latest Apache Lounge VS17 x64 download URL dynamically
+          $page = Invoke-WebRequest -Uri "https://apachelounge.com" -UseBasicParsing
+          $zipHref = ($page.Links | Where-Object { $_.href -match "httpd-2\.4\.\d+-.*-win64-VS17\.zip$" } | Select-Object -First 1).href
+          if (-not $zipHref.StartsWith("http")) { $zipHref = "https://apachelounge.com" + $zipHref }
+          
+          Write-Host "Downloading $zipHref"
+          Invoke-WebRequest -Uri $zipHref -OutFile apache.zip -UserAgent "Mozilla/5.0"
+          Expand-Archive -Path apache.zip -DestinationPath apache_sdk -Force
+
+      - name: Create Windows Compatibility Shims
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path win_include
+
+          # 1. Dummy unistd.h for Windows
+          @"
+          #ifndef _WIN_UNISTD_H
+          #define _WIN_UNISTD_H
+          #include <io.h>
+          #include <process.h>
+          #endif
+          "@ | Out-File -FilePath win_include\unistd.h -Encoding ascii
+
+          # 2. config.h with POSIX -> MSVC mappings
+          @"
+          #define PACKAGE_NAME "cs-apache2-bouncer"
+          #define PACKAGE_VERSION "1.0.0"
+          #define PACKAGE_STRING "cs-apache2-bouncer 1.0.0"
+          #define strcasecmp _stricmp
+          #define strncasecmp _strnicmp
+          "@ | Out-File -FilePath win_include\config.h -Encoding ascii
+
+      - name: Compile mod_crowdsec.so
+        shell: cmd
+        run: |
+          set APACHE_DIR=%CD%\apache_sdk\Apache24
+          set VCPKG_ROOT=C:\vcpkg\installed\x64-windows
+          
+          mkdir dist
+          copy "%VCPKG_ROOT%\bin\libcurl.dll" dist\
+          copy "%VCPKG_ROOT%\bin\zlib1.dll" dist\
+
+          cl.exe /nologo /O2 /MD /W3 /LD ^
+            /I"win_include" ^
+            /I"." ^
+            /I"src" ^
+            /I"vendor\yyjson" ^
+            /I"%APACHE_DIR%\include" ^
+            /I"%VCPKG_ROOT%\include" ^
+            /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "HAVE_CONFIG_H" ^
+            src\*.c vendor\yyjson\yyjson.c ^
+            /link /LIBPATH:"%APACHE_DIR%\lib" /LIBPATH:"%VCPKG_ROOT%\lib" ^
+            libhttpd.lib libapr-1.lib libaprutil-1.lib libcurl.lib ws2_32.lib ^
+            /OUT:dist\mod_crowdsec.so
+
+      - name: Upload Windows Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod_crowdsec-win64-VS17
+          path: dist/
