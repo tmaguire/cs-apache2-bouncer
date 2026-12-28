@@ -36,7 +36,7 @@ jobs:
           }
 
           if (-not $zipHref.StartsWith("http")) {
-            $zipHref = "https://www.apachelounge.com" + $zipHref.TrimStart("/")
+            $zipHref = "https://www.apachelounge.com/" + $zipHref.TrimStart("/")
           }
           
           Write-Host "Downloading $zipHref"
